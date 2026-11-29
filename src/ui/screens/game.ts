@@ -12,7 +12,8 @@ const reduced = (): boolean => window.matchMedia('(prefers-reduced-motion: reduc
 const MAX_T = 72; // 1 マスの最大（px）
 const MIN_T = 30; // 1 マスの最小
 const SVGNS = 'http://www.w3.org/2000/svg';
-const TAP_PX = 10; // これ以上 動いたら タップでは ない
+const TAP_PX = 30; // 触っている あいだに これ以上 動いたら タップでは ない（指の ぶれは ゆるす）
+const DEAD = 0.06; // マスの さかい線の 両がわ（マスの 辺の 6%）は 不感帯。どちらの マスか あいまいな タップは えらばない
 
 interface Snap {
   v: Int8Array;
@@ -75,7 +76,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
           </div>
         </div>
         <div class="status-bar">
-          <span class="stat"><span class="stat-label">おいた</span><span class="stat-num put-n">0</span><span class="stat-label">/ ${p.wall.reduce((a, w) => a + (w ? 0 : 1), 0)}</span></span>
+          <span class="stat"><span class="stat-label">${level.n}×${level.n}</span><span class="stat-num world-n">${WORLD_TEXT[wi]!.name}</span></span>
         </div>
       </header>
       <div class="board-wrap"><div class="stage"><svg class="board" xmlns="${SVGNS}" role="img" aria-label="盤。マスを タップして えらび、下の 数字で 高さを いれる"></svg></div></div>
@@ -125,6 +126,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   const gBg = mk('g', { class: 'l-bg' }, board);
   const gHi = mk('g', { class: 'l-hi', 'pointer-events': 'none' }, board);
   const gPc = mk('g', { class: 'l-pc', 'pointer-events': 'none' }, board);
+  const gIneq = mk('g', { class: 'l-ineq', 'pointer-events': 'none' }, board);
   const gMemo = mk('g', { class: 'l-memo', 'pointer-events': 'none' }, board);
   const gClue = mk('g', { class: 'l-clue', 'pointer-events': 'none' }, board);
   const gErr = mk('g', { class: 'l-err', 'pointer-events': 'none' }, board);
@@ -159,10 +161,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     for (let k = 0; k < 4 * n; k++) {
       const c = p.cl[k]!;
       const b = clueBox(k);
-      if (c <= 0) {
-        mk('circle', { cx: b.x + b.w / 2, cy: b.y + b.h / 2, r: 1.8, fill: '#c9bfd6' }, gClue);
-        continue;
-      }
+      if (c <= 0) continue;
       const bad = errs.clues.has(k);
       const ok = !bad && clueOk(k);
       const ww = Math.min(b.w, b.h) - 3;
@@ -222,6 +221,23 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       mk('rect', { x: px(i) + 1, y: py(i) + 1, width: t - 2, height: t - 2, rx: rad(), fill: same ? '#9179d1' : '#9179d1', 'fill-opacity': same ? 0.22 : 0.09 }, gHi);
     }
   };
+  /** 不等号: となりあう 2 マスの さかいに、とがった 側が 低い タワーを さす 三角（> < の かたち） */
+  const drawIneq = (): void => {
+    gIneq.replaceChildren();
+    const h = Math.max(8, t * 0.32); // さかい線に そった 長さ（ひらき）
+    const d = Math.max(5, t * 0.19); // さかい線を またぐ ふかさの 半分
+    for (const [a, b] of p.ineq) {
+      const bad = errs.cells.has(a) && errs.cells.has(b);
+      const horiz = Math.floor(a / n) === Math.floor(b / n);
+      const hi = Math.max(a, b);
+      const x = horiz ? px(hi) : px(hi) + t / 2; // さかい線の 中点
+      const y = horiz ? py(hi) + t / 2 : py(hi);
+      const smallFirst = a < b; // 小さい 側が 左・上
+      const tip = smallFirst ? -d : d;
+      const pts = horiz ? `${x + tip},${y} ${x - tip},${y - h / 2} ${x - tip},${y + h / 2}` : `${x},${y + tip} ${x - h / 2},${y - tip} ${x + h / 2},${y - tip}`;
+      mk('polygon', { points: pts, fill: bad ? '#d12f3a' : '#6b55b8', stroke: '#fff', 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'data-role': 'ineq', 'data-a': a, 'data-b': b }, gIneq);
+    }
+  };
   const drawMemo = (): void => {
     gMemo.replaceChildren();
     const fs = Math.max(8, t * 0.27);
@@ -273,6 +289,10 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       return;
     }
     for (const c of h.why) mk('rect', { x: px(c) + 3, y: py(c) + 3, width: t - 6, height: t - 6, rx: r, fill: 'none', stroke: col, 'stroke-width': 2.6, 'stroke-dasharray': '6 5', class: 'hint-ring', 'data-role': 'hint-why', 'data-cell': c }, gHint);
+    for (const k of h.clues) {
+      const b = clueBox(k);
+      mk('rect', { x: b.x + 1, y: b.y + 1, width: b.w - 2, height: b.h - 2, rx: r, fill: col, 'fill-opacity': 0.22, stroke: col, 'stroke-width': 3, class: 'hint-ring', 'data-role': 'hint-clue' }, gHint);
+    }
     mk('rect', { x: px(h.cell) + 2, y: py(h.cell) + 2, width: t - 4, height: t - 4, rx: r, fill: col, 'fill-opacity': 0.28, stroke: col, 'stroke-width': 3.6, class: 'hint-ring', 'data-role': 'hint-target', 'data-cell': h.cell }, gHint);
   };
 
@@ -298,6 +318,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   };
   const redraw = (): void => {
     drawHi();
+    drawIneq();
     drawMemo();
     drawClues();
     drawErrors();
@@ -315,15 +336,12 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     if (ms) noteTimer = window.setTimeout(() => setMsg(baseMsg()), ms);
   };
   const errMsg = (): string => {
-    for (const [a, b] of p.ineq) if (errs.cells.has(a) && errs.cells.has(b) && val[a]! >= val[b]!) return '▷ の しるしと あわない マスが あるよ（赤い マス）';
+    for (const [a, b] of p.ineq) if (errs.cells.has(a) && errs.cells.has(b) && val[a]! >= val[b]!) return '三角の しるしと あわない マスが あるよ（赤い マス）';
     if (errs.cells.size) return 'おなじ 高さが かぶってるよ（赤い マス）';
     return '見える 猫の 数が あわない 行・列が あるよ（赤い 数字）';
   };
   const refresh = (): void => {
     errs = errorCells(p, val);
-    let s = 0;
-    for (let i = 0; i < N; i++) if (!p.wall[i] && val[i]) s++;
-    q('.put-n').textContent = String(s);
     undoBtn.disabled = (undoStack.length === 0 && !stash) || cleared;
     redraw();
     const cur = sel >= 0 ? val[sel]! : 0;
@@ -467,30 +485,99 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   };
 
   // ---- ポインタ（タップで マスを えらぶ）----
-  let down: { id: number; x: number; y: number } | null = null;
-  const cellAt = (ev: PointerEvent): number => {
+  // 指は まっすぐ 動かない。触って いるあいだの 位置の 平均（重心）で マスを 決める。
+  // 触れてから 離すまでに TAP_PX より 動いたら タップでは ない。さかい線の ぎわは えらばない。
+  interface Touch {
+    id: number;
+    x: number;
+    y: number;
+    sx: number;
+    sy: number;
+    cnt: number;
+    far: number;
+  }
+  const track = (d: Touch, ev: PointerEvent): void => {
+    d.sx += ev.clientX;
+    d.sy += ev.clientY;
+    d.cnt++;
+    d.far = Math.max(d.far, Math.hypot(ev.clientX - d.x, ev.clientY - d.y));
+  };
+  const begin = (ev: PointerEvent): Touch => ({ id: ev.pointerId, x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, cnt: 1, far: 0 });
+  let down: Touch | null = null;
+  /** 画面の 座標 → マス（-2 = 盤の 外の 帯、-3 = さかい線の ぎわ） */
+  const cellAt = (cx: number, cy: number): number => {
     const r = board.getBoundingClientRect();
-    const x = ev.clientX - r.left - ct;
-    const y = ev.clientY - r.top - ct;
-    if (x < 0 || y < 0 || x >= n * t || y >= n * t) return -2; // 盤の 外（見える数の 帯）
-    return Math.floor(y / t) * n + Math.floor(x / t);
+    const x = cx - r.left - ct;
+    const y = cy - r.top - ct;
+    if (x < 0 || y < 0 || x >= n * t || y >= n * t) return -2;
+    const fx = (x / t) % 1;
+    const fy = (y / t) % 1;
+    const col = Math.floor(x / t);
+    const row = Math.floor(y / t);
+    if ((fx < DEAD && col > 0) || (fx > 1 - DEAD && col < n - 1) || (fy < DEAD && row > 0) || (fy > 1 - DEAD && row < n - 1)) return -3;
+    return row * n + col;
   };
   const onDown = (ev: PointerEvent): void => {
     if (cleared || down || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
     ev.preventDefault();
-    down = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+    down = begin(ev);
+  };
+  const onMove = (ev: PointerEvent): void => {
+    if (down && ev.pointerId === down.id) track(down, ev);
   };
   const onUp = (ev: PointerEvent): void => {
     const d = down;
     if (!d || ev.pointerId !== d.id) return;
     down = null;
-    if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > TAP_PX) return;
-    const c = cellAt(ev);
+    track(d, ev);
+    if (d.far > TAP_PX) return;
+    const c = cellAt(d.sx / d.cnt, d.sy / d.cnt);
     if (c === -2) select(-1);
     else if (c >= 0 && !p.wall[c]) select(c);
   };
   const onCancel = (ev: PointerEvent): void => {
     if (down && ev.pointerId === down.id) down = null;
+  };
+
+  // 数字パッドも おなじ 考え方（click だと 指が 少し 動くだけで 不発に なる）。キーボードの click（detail 0）は そのまま 受ける
+  let padDown: Touch | null = null;
+  const pressPad = (pad: HTMLButtonElement): void => {
+    if (pad.disabled) return;
+    if (pad.classList.contains('pad-del')) erase();
+    else enter(Number(pad.dataset.v));
+  };
+  const onPadDown = (ev: PointerEvent): void => {
+    if (padDown || !(ev.target as HTMLElement).closest('.pad-btn') || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+    padDown = begin(ev);
+  };
+  const onPadMove = (ev: PointerEvent): void => {
+    if (padDown && ev.pointerId === padDown.id) track(padDown, ev);
+  };
+  const onPadUp = (ev: PointerEvent): void => {
+    const d = padDown;
+    if (!d || ev.pointerId !== d.id) return;
+    padDown = null;
+    track(d, ev);
+    if (d.far > TAP_PX) return;
+    const mx = d.sx / d.cnt;
+    const my = d.sy / d.cnt;
+    let best: HTMLButtonElement | null = null;
+    let bd = 7; // ボタンの 外 7px までは ひろう
+    for (const b of Array.from(root.querySelectorAll<HTMLButtonElement>('.pad-btn'))) {
+      const r = b.getBoundingClientRect();
+      const dx = Math.max(r.left - mx, 0, mx - r.right);
+      const dy = Math.max(r.top - my, 0, my - r.bottom);
+      const dist = Math.hypot(dx, dy) + (dx === 0 && dy === 0 ? 0 : 0.01);
+      const ctr = Math.abs(mx - (r.left + r.right) / 2);
+      if (dist < bd || (dist === bd && best && ctr < Math.abs(mx - (best.getBoundingClientRect().left + best.getBoundingClientRect().right) / 2))) {
+        bd = dist;
+        best = b;
+      }
+    }
+    if (best) pressPad(best);
+  };
+  const onPadCancel = (ev: PointerEvent): void => {
+    if (padDown && ev.pointerId === padDown.id) padDown = null;
   };
 
   const restore = (s2: Snap): void => {
@@ -591,8 +678,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     }
     const pad = el.closest<HTMLButtonElement>('.pad-btn');
     if (pad) {
-      if (pad.classList.contains('pad-del')) erase();
-      else enter(Number(pad.dataset.v));
+      if ((ev as MouseEvent).detail === 0) pressPad(pad);
     } else if (el.closest('.mode-btn')) setMode(!memoMode);
     else if (el.closest('.back-btn')) deps.go({ screen: 'select' });
     else if (el.closest('.help-btn')) openHelpSheet();
@@ -626,9 +712,15 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   root.addEventListener('pointercancel', stopHold);
   root.addEventListener('pointerleave', stopHold);
   board.addEventListener('pointerdown', onDown);
+  board.addEventListener('pointermove', onMove);
   board.addEventListener('pointerup', onUp);
   board.addEventListener('pointercancel', onCancel);
   board.addEventListener('contextmenu', noCtx);
+  const padEl = q('.pad');
+  padEl.addEventListener('pointerdown', onPadDown);
+  padEl.addEventListener('pointermove', onPadMove);
+  padEl.addEventListener('pointerup', onPadUp);
+  padEl.addEventListener('pointercancel', onPadCancel);
   document.addEventListener('gesturestart', noCtx);
   document.addEventListener('keydown', onKey);
   const ro = new ResizeObserver(() => layout());

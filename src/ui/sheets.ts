@@ -38,7 +38,7 @@ export function openHelpSheet(): void {
        ${cell(towerSvg(2, 4, 'lg-svg'), 'タワー', '数字 = 高さ')}
        ${cell(wallSvg('lg-svg'), 'かべ', 'おけない')}
        ${cell('<span class="lg-clue">3</span>', '見える数', '赤は ちがう')}
-       ${cell('<span class="lg-lt">▷</span>', '不等号', '小さい 側が 低い')}
+       ${cell('<span class="lg-lt">＜</span>', '不等号', 'とがった 側が 低い')}
      </div>
      <button class="sheet-btn sheet-close" type="button">とじる</button>`,
   );

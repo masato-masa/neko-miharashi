@@ -4,8 +4,8 @@ import { ALL_LEVELS } from '../levels.ts';
 // 他のゲームと被らない接頭辞（miharashi:）。クリア・★は面の番号（1-1〜8-5）に付く。
 // 途中のようす（KEY_SAVE）は 置いた 高さ（マスごとに 1 文字、空は '0'）・メモ（マスごとの 16 進、, 区切り）・使ったヒントの数。面を作り直したら v を上げて捨てる。
 const KEY = 'miharashi:v1';
-const KEY_SAVE = 'miharashi:save:v1';
-const KEY_SAVE_OLD: string[] = [];
+const KEY_SAVE = 'miharashi:save:v2';
+const KEY_SAVE_OLD: string[] = ['miharashi:save:v1'];
 export const starsOf = (hints: number): 1 | 2 | 3 => (hints === 0 ? 3 : hints <= 2 ? 2 : 1);
 type Rec = { stars: 1 | 2 | 3 };
 /** 途中のようす。s = 置いた 高さの 並び、m = メモ（マスごとの マスクを 16 進で , 区切り）、h = ここまでに 見たヒントの数 */

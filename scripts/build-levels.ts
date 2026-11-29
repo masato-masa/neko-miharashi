@@ -6,7 +6,9 @@ import { RULE_NAME, WORLD_TEXT, humanSolve, puzOf, solveAll, tierOf, visibleCoun
 import { hash2, mulberry32 } from '../src/rng.ts';
 
 import { PLAN, type Plan } from './plan.ts';
-const K = 6;
+import { hardOf } from './hard.ts';
+const K = Number(process.env.K ?? 10);
+const GROW = 1.12; // 同じ 盤・段の 中で、前の 面より これだけ 難しく したい（重み。条件では ない）
 
 function randomGrid(n: number, rnd: () => number, diag: boolean, walls: number[]): number[] | null {
   const g = new Array<number>(n * n).fill(0);
@@ -61,6 +63,7 @@ function pickWalls(n: number, k: number, rnd: () => number): number[] {
 interface Cand {
   def: LevelDef;
   dens: number;
+  hard: number;
   tier: number;
   nCl: number;
   nG: number;
@@ -172,7 +175,7 @@ function attempt(w: number, j: number, pl: Plan, rnd: () => number): Cand | null
     if (pl.givens && (nG < 1 || humanSolve(puzOf({ ...def, givens: '0'.repeat(N) }), cap).solved)) return null;
   }
   def = { ...def, tier };
-  return { def, dens: densityOf(def), tier, ...countsOf(def) };
+  return { def, dens: densityOf(def), hard: hardOf(def), tier, ...countsOf(def) };
 }
 
 const arg = process.argv[2] ?? '';
@@ -207,12 +210,19 @@ for (let w = 0; w < PLAN.length; w++) {
     const same: boolean = !!prev && prev.def.n === pl.sizes[j] && prev.tier === pl.tiers[j];
     let pool: Cand[] = same ? cands.filter((c) => c.dens <= prev!.dens + 1e-9) : cands;
     if (!pool.length) pool = [cands.slice().sort((a, b) => a.dens - b.dens)[0]!];
-    pool.sort((a: Cand, b: Cand) => Math.abs(a.dens - pl.dens[j]!) - Math.abs(b.dens - pl.dens[j]!));
+    // 手がかりの 量が めやすに ちかく、難しさが 山なりに 上がる もの（前の 面の GROW 倍に ちかい）。ワールドの 1 面目は やさしい ほう
+    const hmin = Math.min(...pool.map((c) => c.hard));
+    const cost = (c: Cand): number => {
+      const dc = Math.abs(c.dens - pl.dens[j]!) * 4;
+      if (!prev) return dc + 0.7 * Math.log(c.hard / hmin);
+      return dc + Math.abs(Math.log(c.hard / (prev.hard * (same ? GROW : 1.2))));
+    };
+    pool.sort((a: Cand, b: Cand) => cost(a) - cost(b));
     const pick: Cand = pool[0]!;
     seen.add(pick.def.sol + pick.def.cl.join());
     prev = pick;
     levels.push(pick.def);
-    console.log(`${w + 1}-${j + 1} n=${pick.def.n} tier=${pick.tier} 数字=${pick.nCl} 置き=${pick.nG} 不等号=${pick.nI} 手がかり量=${pick.dens.toFixed(2)} tries=${tries} ${(Date.now() - t0) / 1000}s ${Object.entries(humanSolve(puzOf(pick.def), pick.tier).used).map(([r, c]) => `${RULE_NAME[Number(r) as RuleId]}×${c}`).join(' ')}`);
+    console.log(`${w + 1}-${j + 1} n=${pick.def.n} tier=${pick.tier} 数字=${pick.nCl} 置き=${pick.nG} 不等号=${pick.nI} 手がかり量=${pick.dens.toFixed(2)} 難=${pick.hard.toFixed(1)} tries=${tries} ${(Date.now() - t0) / 1000}s ${Object.entries(humanSolve(puzOf(pick.def), pick.tier).used).map(([r, c]) => `${RULE_NAME[Number(r) as RuleId]}×${c}`).join(' ')}`);
     const sols = solveAll(puzOf(pick.def), 2);
     if (sols.length !== 1) throw new Error(`解が ${sols.length} 個`);
   }

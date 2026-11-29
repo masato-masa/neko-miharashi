@@ -8,6 +8,7 @@ import {
 } from '../src/logic.ts';
 import { mulberry32 } from '../src/rng.ts';
 import { PLAN } from './plan.ts';
+import { hardOf } from './hard.ts';
 
 const worlds = JSON.parse(readFileSync(new URL('../src/levels.json', import.meta.url), 'utf8')) as { name: string; levels: LevelDef[] }[];
 const fails: string[] = [];
@@ -158,6 +159,7 @@ ok(worlds.length === 8, `ワールド数 ${worlds.length}`);
 let total = 0;
 const tierCount: Record<number, number> = {};
 const worldOdds: number[][] = [];
+const hardRows: string[] = [];
 let hintMax = 0;
 let fallback = 0;
 let mistakeRuns = 0;
@@ -356,6 +358,15 @@ worlds.forEach((w, wi) => {
     }
   });
   worldOdds.push(odds);
+  // 難しさの 山: 同じ 盤・段の 中では 前の 面より 極端に 下がらず（0.75 倍まで）、どの 面も そのワールドの 最終面の 1.25 倍を こえない（途中に 山を つくらない）
+  const hs = w.levels.map((l) => hardOf(l));
+  hs.forEach((h, k) => {
+    const l = w.levels[k]!;
+    const pl2 = w.levels[k - 1];
+    if (pl2 && pl2.n === l.n && pl2.tier === l.tier) ok(h >= hs[k - 1]! * 0.75, `${l.id} 難しさが 前の 面より 下がった（${hs[k - 1]!.toFixed(1)} → ${h.toFixed(1)}）`);
+    ok(h <= hs[hs.length - 1]! * 1.25, `${l.id} 難しさが 最終面を こえる 山（${h.toFixed(1)} > 最終面 ${hs[hs.length - 1]!.toFixed(1)} × 1.25）`);
+  });
+  hardRows.push(`W${wi + 1}: ${hs.map((h) => h.toFixed(1)).join(' ')}`);
   tbl.push([`W${wi + 1} ${WORLD_TEXT[wi]!.name}`, w.levels.map((l) => l.n).join(','), w.levels.map((l) => l.tier).join(','), w.levels.map((l) => `${l.cl.filter((x) => x > 0).length}+${[...l.givens].filter((c) => c !== '0').length}+${l.ineq.length}`).join(' ')]);
 });
 
@@ -372,6 +383,8 @@ ok(total === 40, `面の 数 ${total}`);
 
 console.log('ワールド | 盤 | 段 | 手がかり（数字+置き+不等号）');
 for (const r of tbl) console.log(r.join(' | '));
+console.log('難しさ（重みつきの 手筋の 回数。山なりに 上がる）:');
+for (const r of hardRows) console.log('  ' + r);
 console.log('段別の 面数:', JSON.stringify(tierCount));
 console.log('でたらめ成功率（1 / 10^x の x, 5 面の 平均）:', meanLog.map((x) => x.toFixed(2)).join(' → '));
 console.log(`ヒント完走 最大 ${hintMax} 回 / 途中 ${partialRuns} 回・まちがいの あと ${mistakeRuns} 回 / 手筋で 進めず ${fallback} / 偽の 赤 ${falseAlarm}/${falseTrials} / かぶり検出 ${dupDetected}/${dupTrials} / 見える数 検出 ${clueDetected}/${clueTrials} / 不等号 検出 ${ineqDetected}/${ineqTrials}`);

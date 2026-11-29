@@ -43,7 +43,7 @@ export const WORLD_TEXT: { name: string; teach: string; teach2?: { at: number; t
   { name: '最初から 置いてある', teach: '置かれた 高さは 動かせない。そこから 行・列の ならびを しぼりこもう' },
   { name: 'ななめも 1 回ずつ', teach: 'ななめの 2 本にも、おなじ 高さは 1 つだけ' },
   { name: 'かべの ある 街', teach: '黒い かべには 置けない。かべの ある 行・列は 高さが 1 つ 足りない' },
-  { name: 'ふとうごう', teach: '▷ は 小さい ほうが 低い タワー。しるしと 見える数を あわせて とこう' },
+  { name: 'ふとうごう', teach: '三角の しるし（＜ ＞）は とがった ほうが 低い タワー。見える数と あわせて とこう' },
 ];
 
 // ---- 盤の 下ごしらえ ----
@@ -175,6 +175,7 @@ export interface Step {
   rule: RuleId;
   elim: [number, number][]; // [マス, 消す 候補の マスク]
   why: number[];
+  clues: number[]; // 理由に つかった 見える数（cl の 添字）
   text: string;
 }
 export type Cand = Uint16Array;
@@ -206,13 +207,13 @@ const rowColPeers = (p: Puz, c: number): number[] => {
 const CONTRA = 'X' as const;
 type Found = Step | null | typeof CONTRA;
 
-function mkStep(rule: RuleId, p: Puz, cand: Cand, pairs: [number, number][], why: number[], text: string): Step | null {
+function mkStep(rule: RuleId, p: Puz, cand: Cand, pairs: [number, number][], why: number[], text: string, clues: number[] = []): Step | null {
   const elim: [number, number][] = [];
   for (const [c, m] of pairs) {
     const d = cand[c]! & m;
     if (d) elim.push([c, d]);
   }
-  return elim.length ? { rule, elim, why, text } : null;
+  return elim.length ? { rule, elim, why, clues, text } : null;
 }
 
 const above = (n: number, v: number): number => fullMask(n) & ~((1 << (v + 1)) - 1); // v より 大きい
@@ -280,7 +281,7 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
         for (const e of [0, 1] as const) {
           if ((e ? l.c1 : l.c0) !== 1) continue;
           const c = e ? l.cells[n - 1]! : l.cells[0]!;
-          const s = mkStep(1, p, cand, [[c, fullMask(n) & ~bit(n)]], [c], `${sideName(l, e)}の 見える数 1 ＝ 手前が ${n}`);
+          const s = mkStep(1, p, cand, [[c, fullMask(n) & ~bit(n)]], [c], `${sideName(l, e)}の 数字は 1。いちばん 高い ${n} が 手前に あると 1 つしか 見えない`, [e ? l.i1 : l.i0]);
           if (s) return s;
         }
       }
@@ -293,7 +294,7 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
           if ((e ? l.c1 : l.c0) !== n) continue;
           const pairs: [number, number][] = [];
           for (let k = 0; k < n; k++) pairs.push([e ? l.cells[n - 1 - k]! : l.cells[k]!, fullMask(n) & ~bit(k + 1)]);
-          const s = mkStep(2, p, cand, pairs, l.cells.slice(), `${sideName(l, e)}の 見える数 ${n} ＝ 手前から 1, 2, 3…`);
+          const s = mkStep(2, p, cand, pairs, l.cells.slice(), `${sideName(l, e)}の 数字は ${n}。ぜんぶ 見えるのは 手前から 1, 2, 3… と 高くなるとき`, [e ? l.i1 : l.i0]);
           if (s) return s;
         }
       }
@@ -342,7 +343,7 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
             const mx = n - c + 1 + k;
             if (mx >= n) break;
             const cell = e ? l.cells[n - 1 - k]! : l.cells[k]!;
-            const s = mkStep(5, p, cand, [[cell, above(n, mx)]], [cell], `${sideName(l, e)}の 見える数 ${c}。手前から ${k + 1} つ目は ${mx} より 高く ならない`);
+            const s = mkStep(5, p, cand, [[cell, above(n, mx)]], [cell], `${sideName(l, e)}の 数字は ${c}。手前から ${k + 1} つ目が ${mx} より 高いと、${c} つに とどかない`, [e ? l.i1 : l.i0]);
             if (s) return s;
           }
         }
@@ -357,7 +358,7 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
         for (let k = 0; k < n; k++) if (k !== pos) pairs.push([l.cells[k]!, bit(n)]);
         for (let k = 0; k < pos; k++) pairs.push([l.cells[k]!, below(k + 1)]);
         for (let j = 0; j < n - 1 - pos; j++) pairs.push([l.cells[n - 1 - j]!, below(j + 1)]);
-        const s = mkStep(6, p, cand, pairs, l.cells.slice(), `${l.c0} + ${l.c1} ＝ ${n + 1}。いちばん 高い ${n} は ${sideName(l, 0)}から ${l.c0} つ目`);
+        const s = mkStep(6, p, cand, pairs, l.cells.slice(), `${l.c0} + ${l.c1} ＝ ${n + 1}。いちばん 高い ${n} は ${sideName(l, 0)}から ${l.c0} つ目`, [l.i0, l.i1]);
         if (s) return s;
       }
       return null;
@@ -393,9 +394,9 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
       for (const [a, b] of p.ineq) {
         if (!cand[a] || !cand[b]) return CONTRA;
         const ha = hiBit(cand[b]!);
-        const sa = mkStep(8, p, cand, [[a, fullMask(n) & ~((1 << ha) - 1)]], [b], '▷ の 小さい ほうは 大きい ほうより 低い');
+        const sa = mkStep(8, p, cand, [[a, fullMask(n) & ~((1 << ha) - 1)]], [b], '三角の とがった 側は、ひらいた 側より 低い');
         if (sa) return sa;
-        const sb = mkStep(8, p, cand, [[b, fullMask(n) & ((1 << (loBit(cand[a]!) + 1)) - 1)]], [a], '▷ の 大きい ほうは 小さい ほうより 高い');
+        const sb = mkStep(8, p, cand, [[b, fullMask(n) & ((1 << (loBit(cand[a]!) + 1)) - 1)]], [a], '三角の ひらいた 側は、とがった 側より 高い');
         if (sb) return sb;
       }
       return null;
@@ -406,10 +407,10 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
         if (!u) return CONTRA;
         const pairs: [number, number][] = [];
         for (let k = 0; k < n; k++) if (!p.wall[l.cells[k]!]) pairs.push([l.cells[k]!, fullMask(n) & ~u[k]!]);
-        const s = mkStep(9, p, cand, pairs, l.cells.slice(), '');
+        const s = mkStep(9, p, cand, pairs, l.cells.slice(), '', [...(l.c0 > 0 ? [l.i0] : []), ...(l.c1 > 0 ? [l.i1] : [])]);
         if (s) {
           const [c, m] = s.elim[0]!;
-          s.text = `${lineName(l)}の ならびを ぜんぶ ためすと、${loBit(m)} は ここに 置けない`;
+          s.text = `${lineName(l)}の 数字に あう ならびを ぜんぶ 調べると、${loBit(m)} は ここに 来ない`;
           void c;
           return s;
         }
@@ -588,7 +589,7 @@ export const isSolved = (p: Puz, val: ArrayLike<number>): boolean => {
 export type Hint =
   | { kind: 'done' }
   | { kind: 'mistake'; cells: number[]; clues: number[]; text: string }
-  | { kind: 'move'; cell: number; v: number; rule: RuleId | 0; name: string; text: string; why: number[] };
+  | { kind: 'move'; cell: number; v: number; rule: RuleId | 0; name: string; text: string; why: number[]; clues: number[] };
 
 /** 次の 1 手。まちがいが あれば 先に そこを しめす。なければ、いちばん かんたんな 手筋で 決まる マスを しめす。 */
 export function hintFor(p: Puz, val: ArrayLike<number>, sol: string): Hint {
@@ -621,9 +622,9 @@ export function hintFor(p: Puz, val: ArrayLike<number>, sol: string): Hint {
     const pickFrom = rel.length ? rel : trace;
     let best = pickFrom[pickFrom.length - 1]!;
     for (const s of pickFrom) if (RULE_TIER[s.rule] >= RULE_TIER[best.rule]) best = s;
-    return { kind: 'move', cell: target, v, rule: best.rule, name: RULE_NAME[best.rule], text: `${best.text}。ここは ${v}`, why: best.why.filter((c) => c !== target) };
+    return { kind: 'move', cell: target, v, rule: best.rule, name: RULE_NAME[best.rule], text: `${best.text}。ここは ${v}`, why: best.why.filter((c) => c !== target), clues: best.clues };
   }
-  for (let c = 0; c < p.N; c++) if (!p.wall[c] && !val[c]) return { kind: 'move', cell: c, v: Number(sol[c]), rule: 0, name: RULE_NAME[0], text: `ここは ${sol[c]}`, why: [] };
+  for (let c = 0; c < p.N; c++) if (!p.wall[c] && !val[c]) return { kind: 'move', cell: c, v: Number(sol[c]), rule: 0, name: RULE_NAME[0], text: `ここは ${sol[c]}`, why: [], clues: [] };
   return { kind: 'done' };
 }
 
