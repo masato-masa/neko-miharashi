@@ -1,0 +1,21 @@
+{
+  "name": "neko-miharashi",
+  "version": "0.1.0",
+  "description": "ねこのみはらし — 窓から見える猫の数をたよりに、高さ 1〜n のねこタワーを各行・各列に 1 回ずつ置く（スカイスクレイパー系・全 40 面・パズル）",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite --port 5412 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --experimental-strip-types scripts/audit.ts",
+    "levels": "node --experimental-strip-types scripts/build-levels.ts",
+    "icons": "node --experimental-strip-types scripts/build-icons.mjs",
+    "deploy": "node scripts/deploy-pages.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "sharp": "^0.35.5",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0"
+  }
+}
