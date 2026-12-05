@@ -26,20 +26,8 @@ function openSheet(body: string, wire?: (root: HTMLElement, close: () => void) =
 export function openHelpSheet(): void {
   const cell = (svg: string, name: string, how: string): string => `<div class="lg-cell"><span class="lg-pic">${svg}</span><span class="lg-name">${name}</span><span class="lg-how">${how}</span></div>`;
   openSheet(
-    `<h2 class="sheet-title">遊びかた</h2>
-     <ul class="help-list">
-       <li>各 <b>行・列</b>に 高さ 1〜n を <b>1 つずつ</b>。</li>
-       <li>まわりの <b>数字</b> ＝ <b>見える 猫の 数</b>。高い タワーが 後ろの 低い タワーを かくす。</li>
-       <li>マスを <b>タップ</b> → 下の <b>数字</b> で 高さを いれる。<b>メモ</b> で 候補も 書ける。</li>
-     </ul>
-     ${demoSvg()}
-     <p class="demo-cap">左の 数字 3 ＝ 3 匹 見える（高さ 2 は かくれる）</p>
-     <div class="lg-grid">
-       ${cell(towerSvg(2, 4, 'lg-svg'), 'タワー', '数字 = 高さ')}
-       ${cell(wallSvg('lg-svg'), 'かべ', 'おけない')}
-       ${cell('<span class="lg-clue">3</span>', '見える数', '赤は ちがう')}
-       ${cell('<span class="lg-lt">＜</span>', '不等号', 'とがった 側が 低い')}
-     </div>
+    `<h2 class="sheet-title">遊び方</h2>
+     <ul class="help-list" style="list-style:none;padding-left:0"><li>各行・列に高さ1〜nを1つずつ入れます。周りの数字は見える猫の数で、高いタワーは後ろを隠します。</li></ul>
      <button class="sheet-btn sheet-close" type="button">とじる</button>`,
   );
 }
