@@ -111,5 +111,5 @@ export function heroHtml(): string {
     o += catHead(x + w / 2, top - 14, 20);
     o += `</g>`;
   });
-  return `<div class="hero" role="img" aria-label="窓から 見える ねこタワーの 絵"><svg class="hero-svg" viewBox="0 0 300 300">${o}</svg></div>`;
+  return `<div class="hero" role="img" aria-label="窓から見えるねこタワーの絵"><svg class="hero-svg" viewBox="0 0 300 300">${o}</svg></div>`;
 }

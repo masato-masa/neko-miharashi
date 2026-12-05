@@ -22,28 +22,28 @@ export type RuleId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 export const RULE_TIER: Record<RuleId, number> = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 2, 7: 2, 8: 2, 9: 3, 10: 4 };
 export const RULE_NAME: Record<RuleId | 0, string> = {
   0: '答えから 1 マス',
-  1: 'いちばん 高いのが 手前',
+  1: '一番高いのが手前',
   2: 'かいだん',
   3: 'かぶらない',
   4: 'ここだけ',
   5: '高すぎ NG',
-  6: 'ふたつで ちょうど',
-  7: 'ななめも ひとつずつ',
+  6: '二つでちょうど',
+  7: '斜めも一つずつ',
   8: 'ふとうごう',
-  9: 'ならびを しらべる',
+  9: '並びを調べる',
   10: 'ためしてみる',
 };
 export const MAX_TIER = 4;
 
 export const WORLD_TEXT: { name: string; teach: string; teach2?: { at: number; text: string } }[] = [
-  { name: 'まどべの 1', teach: '見える数 1 ＝ いちばん 高い タワーが 手前にある' },
-  { name: 'かいだん', teach: '見える数が 盤の 大きさと おなじ ＝ 手前から 1, 2, 3… と 高くなる', teach2: { at: 3, text: '見える数が 小さいほど、手前に 高い タワーは おけない' } },
-  { name: 'ふたつで ちょうど', teach: '向かいあう 2 つの 数を たして 盤の 大きさ + 1 なら、いちばん 高いのは その 間の きまった 場所' },
-  { name: 'ならびを しらべる', teach: '1 行・1 列の ならびを ぜんぶ 思いうかべて、見える数と あわない 並びを 消そう' },
-  { name: '最初から 置いてある', teach: '置かれた 高さは 動かせない。そこから 行・列の ならびを しぼりこもう' },
-  { name: 'ななめも 1 回ずつ', teach: 'ななめの 2 本にも、おなじ 高さは 1 つだけ' },
-  { name: 'かべの ある 街', teach: '黒い かべには 置けない。かべの ある 行・列は 高さが 1 つ 足りない' },
-  { name: 'ふとうごう', teach: '三角の しるし（＜ ＞）は とがった ほうが 低い タワー。見える数と あわせて とこう' },
+  { name: 'まどべの 1', teach: '見える数 1 ＝ 一番高いタワーが手前にある' },
+  { name: 'かいだん', teach: '見える数が盤の大きさと同じ ＝ 手前から 1, 2, 3… と高くなる', teach2: { at: 3, text: '見える数が小さいほど、手前に高いタワーは置けない' } },
+  { name: '二つでちょうど', teach: '向かいあう 2 つの数をたして盤の大きさ + 1 なら、一番高いのはその間のきまった場所' },
+  { name: '並びを調べる', teach: '1 行・1 列の並びを全部思いうかべて、見える数と合わない並びを消そう' },
+  { name: '最初から置いてある', teach: '置かれた高さは動かせない。そこから行・列の並びをしぼりこもう' },
+  { name: '斜めも 1 回ずつ', teach: '斜めの 2 本にも、同じ高さは 1 つだけ' },
+  { name: '壁のある街', teach: '黒いかべには置けない。壁のある行・列は高さが 1 つ足りない' },
+  { name: 'ふとうごう', teach: '三角の印（＜ ＞）はとがったほうが低いタワー。見える数と合わせてとこう' },
 ];
 
 // ---- 盤の 下ごしらえ ----
@@ -135,8 +135,8 @@ export function visibleCount(vals: ArrayLike<number>): number {
   return c;
 }
 
-export const sideName = (l: Line, end: 0 | 1): string => (l.kind === 'row' ? (end ? 'みぎ' : 'ひだり') : end ? 'した' : 'うえ');
-const lineName = (l: Line): string => (l.kind === 'row' ? 'この 行' : 'この 列');
+export const sideName = (l: Line, end: 0 | 1): string => (l.kind === 'row' ? (end ? '右' : '左') : end ? 'した' : 'うえ');
+const lineName = (l: Line): string => (l.kind === 'row' ? 'この行' : 'この列');
 
 /** 全体の 検算（実装 A 側）: 完成した 盤が すべての 条件を みたすか */
 export function validate(p: Puz, vals: ArrayLike<number>): boolean {
@@ -281,7 +281,7 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
         for (const e of [0, 1] as const) {
           if ((e ? l.c1 : l.c0) !== 1) continue;
           const c = e ? l.cells[n - 1]! : l.cells[0]!;
-          const s = mkStep(1, p, cand, [[c, fullMask(n) & ~bit(n)]], [c], `${sideName(l, e)}の 数字は 1。いちばん 高い ${n} が 手前に あると 1 つしか 見えない`, [e ? l.i1 : l.i0]);
+          const s = mkStep(1, p, cand, [[c, fullMask(n) & ~bit(n)]], [c], `${sideName(l, e)}の数字は 1。一番高い ${n} が手前にあると 1 つしか見えない`, [e ? l.i1 : l.i0]);
           if (s) return s;
         }
       }
@@ -294,7 +294,7 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
           if ((e ? l.c1 : l.c0) !== n) continue;
           const pairs: [number, number][] = [];
           for (let k = 0; k < n; k++) pairs.push([e ? l.cells[n - 1 - k]! : l.cells[k]!, fullMask(n) & ~bit(k + 1)]);
-          const s = mkStep(2, p, cand, pairs, l.cells.slice(), `${sideName(l, e)}の 数字は ${n}。ぜんぶ 見えるのは 手前から 1, 2, 3… と 高くなるとき`, [e ? l.i1 : l.i0]);
+          const s = mkStep(2, p, cand, pairs, l.cells.slice(), `${sideName(l, e)}の数字は ${n}。全部見えるのは手前から 1, 2, 3… と高くなるとき`, [e ? l.i1 : l.i0]);
           if (s) return s;
         }
       }
@@ -307,7 +307,7 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
         if (m === 0) return CONTRA;
         if (m & (m - 1)) continue;
         const pairs: [number, number][] = rowColPeers(p, c).map((q) => [q, m]);
-        const s = mkStep(3, p, cand, pairs, [c], `${loBit(m)} が もう あるから、おなじ 行・列には おけない`);
+        const s = mkStep(3, p, cand, pairs, [c], `${loBit(m)} がもうあるから、同じ行・列には置けない`);
         if (s) return s;
       }
       return null;
@@ -326,7 +326,7 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
           }
           if (cnt === 0) return CONTRA;
           if (cnt === 1) {
-            const s = mkStep(4, p, cand, [[at, fullMask(n) & ~bit(v)]], l.cells.slice(), `${lineName(l)}で ${v} が 置けるのは ここだけ`);
+            const s = mkStep(4, p, cand, [[at, fullMask(n) & ~bit(v)]], l.cells.slice(), `${lineName(l)}で ${v} が置けるのはここだけ`);
             if (s) return s;
           }
         }
@@ -343,7 +343,7 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
             const mx = n - c + 1 + k;
             if (mx >= n) break;
             const cell = e ? l.cells[n - 1 - k]! : l.cells[k]!;
-            const s = mkStep(5, p, cand, [[cell, above(n, mx)]], [cell], `${sideName(l, e)}の 数字は ${c}。手前から ${k + 1} つ目が ${mx} より 高いと、${c} つに とどかない`, [e ? l.i1 : l.i0]);
+            const s = mkStep(5, p, cand, [[cell, above(n, mx)]], [cell], `${sideName(l, e)}の数字は ${c}。手前から ${k + 1} つ目が ${mx} より高いと、${c} つに届かない`, [e ? l.i1 : l.i0]);
             if (s) return s;
           }
         }
@@ -358,7 +358,7 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
         for (let k = 0; k < n; k++) if (k !== pos) pairs.push([l.cells[k]!, bit(n)]);
         for (let k = 0; k < pos; k++) pairs.push([l.cells[k]!, below(k + 1)]);
         for (let j = 0; j < n - 1 - pos; j++) pairs.push([l.cells[n - 1 - j]!, below(j + 1)]);
-        const s = mkStep(6, p, cand, pairs, l.cells.slice(), `${l.c0} + ${l.c1} ＝ ${n + 1}。いちばん 高い ${n} は ${sideName(l, 0)}から ${l.c0} つ目`, [l.i0, l.i1]);
+        const s = mkStep(6, p, cand, pairs, l.cells.slice(), `${l.c0} + ${l.c1} ＝ ${n + 1}。一番高い ${n} は ${sideName(l, 0)}から ${l.c0} つ目`, [l.i0, l.i1]);
         if (s) return s;
       }
       return null;
@@ -368,7 +368,7 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
         for (const c of d) {
           const m = cand[c]!;
           if (m && !(m & (m - 1))) {
-            const s = mkStep(7, p, cand, d.filter((q) => q !== c).map((q) => [q, m] as [number, number]), [c], 'ななめにも おなじ 高さは 1 つだけ');
+            const s = mkStep(7, p, cand, d.filter((q) => q !== c).map((q) => [q, m] as [number, number]), [c], '斜めにも同じ高さは 1 つだけ');
             if (s) return s;
           }
         }
@@ -383,7 +383,7 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
           }
           if (cnt === 0) return CONTRA;
           if (cnt === 1) {
-            const s = mkStep(7, p, cand, [[at, fullMask(n) & ~bit(v)]], d.slice(), `ななめで ${v} が 置けるのは ここだけ`);
+            const s = mkStep(7, p, cand, [[at, fullMask(n) & ~bit(v)]], d.slice(), `斜めで ${v} が置けるのはここだけ`);
             if (s) return s;
           }
         }
@@ -394,9 +394,9 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
       for (const [a, b] of p.ineq) {
         if (!cand[a] || !cand[b]) return CONTRA;
         const ha = hiBit(cand[b]!);
-        const sa = mkStep(8, p, cand, [[a, fullMask(n) & ~((1 << ha) - 1)]], [b], '三角の とがった 側は、ひらいた 側より 低い');
+        const sa = mkStep(8, p, cand, [[a, fullMask(n) & ~((1 << ha) - 1)]], [b], '三角のとがった側は、ひらいた側より低い');
         if (sa) return sa;
-        const sb = mkStep(8, p, cand, [[b, fullMask(n) & ((1 << (loBit(cand[a]!) + 1)) - 1)]], [a], '三角の ひらいた 側は、とがった 側より 高い');
+        const sb = mkStep(8, p, cand, [[b, fullMask(n) & ((1 << (loBit(cand[a]!) + 1)) - 1)]], [a], '三角のひらいた側は、とがった側より高い');
         if (sb) return sb;
       }
       return null;
@@ -410,7 +410,7 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
         const s = mkStep(9, p, cand, pairs, l.cells.slice(), '', [...(l.c0 > 0 ? [l.i0] : []), ...(l.c1 > 0 ? [l.i1] : [])]);
         if (s) {
           const [c, m] = s.elim[0]!;
-          s.text = `${lineName(l)}の 数字に あう ならびを ぜんぶ 調べると、${loBit(m)} は ここに 来ない`;
+          s.text = `${lineName(l)}の数字にあう並びを全部調べると、${loBit(m)} はここに来ない`;
           void c;
           return s;
         }
@@ -426,7 +426,7 @@ function findRule(rule: RuleId, p: Puz, cand: Cand): Found {
           const sim = cand.slice();
           sim[c] = bit(v);
           if (propagate(p, sim, 3).contra) {
-            const s = mkStep(10, p, cand, [[c, bit(v)]], [c], `もし ここを ${v} に すると、つじつまが あわなくなる`);
+            const s = mkStep(10, p, cand, [[c, bit(v)]], [c], `もしここを ${v} にすると、辻褄があわなくなる`);
             if (s) return s;
           }
         }
@@ -600,12 +600,12 @@ export function hintFor(p: Puz, val: ArrayLike<number>, sol: string): Hint {
       kind: 'mistake',
       cells: [...er.cells],
       clues: [...er.clues],
-      text: er.cells.size ? 'おなじ 高さが かぶってるよ（赤い マス）。まちがいを 先に なおそう' : '見える数と あわない 行・列が あるよ（赤い 数字）。まちがいを 先に なおそう',
+      text: er.cells.size ? '同じ高さがかぶってるよ（赤いマス）。間違いを先に直そう' : '見える数と合わない行・列があるよ（赤い数字）。間違いを先に直そう',
     };
   }
   const wrong: number[] = [];
   for (let c = 0; c < p.N; c++) if (val[c] && val[c] !== Number(sol[c])) wrong.push(c);
-  if (wrong.length) return { kind: 'mistake', cells: wrong, clues: [], text: 'ちがう 高さが 入ってるよ。まだ 赤くは ならないけど、これを 見なおそう' };
+  if (wrong.length) return { kind: 'mistake', cells: wrong, clues: [], text: '違う高さが入ってるよ。まだ赤くはならないけど、これを見直そう' };
   const cand = initCand(p, val);
   const trace: Step[] = [];
   let target = -1;

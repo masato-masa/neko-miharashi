@@ -68,7 +68,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     <div class="app game-screen">
       <header class="header">
         <div class="header-row">
-          <div class="header-left"><button class="icon-btn back-btn" type="button" aria-label="もどる">${iconBack()}</button></div>
+          <div class="header-left"><button class="icon-btn back-btn" type="button" aria-label="戻る">${iconBack()}</button></div>
           <h1 class="title">ステージ ${level.id}</h1>
           <div class="header-actions">
             <button class="icon-btn help-btn" type="button" aria-label="遊びかた">${iconHelp()}</button>
@@ -79,13 +79,13 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
           <span class="stat"><span class="stat-label">${level.n}×${level.n}</span><span class="stat-num world-n">${WORLD_TEXT[wi]!.name}</span></span>
         </div>
       </header>
-      <div class="board-wrap"><div class="stage"><svg class="board" xmlns="${SVGNS}" role="img" aria-label="盤。マスを タップして えらび、下の 数字で 高さを いれる"></svg></div></div>
+      <div class="board-wrap"><div class="stage"><svg class="board" xmlns="${SVGNS}" role="img" aria-label="盤。マスをタップして選び、下の数字で高さをいれる"></svg></div></div>
       <p class="msg" aria-live="polite"></p>
       <p class="sr-only" aria-live="polite"></p>
       <footer class="footer tools">
-        <button class="mode-btn" type="button" aria-pressed="false" aria-label="メモ（候補を 小さく 書く）"><span class="mode-ico"></span><span class="mode-txt">メモ</span></button>
-        <button class="tool undo-btn" type="button" aria-label="ひとつもどす" disabled>${iconUndo()}</button>
-        <button class="tool retry-btn" type="button" aria-label="やりなおし">${iconReset()}</button>
+        <button class="mode-btn" type="button" aria-pressed="false" aria-label="メモ（候補を小さく書く）"><span class="mode-ico"></span><span class="mode-txt">メモ</span></button>
+        <button class="tool undo-btn" type="button" aria-label="一つ戻す" disabled>${iconUndo()}</button>
+        <button class="tool retry-btn" type="button" aria-label="やり直し">${iconReset()}</button>
         <button class="tool hint-btn" type="button" aria-label="ヒント">${iconHint()}</button>
       </footer>
       <div class="pad" role="group" aria-label="高さ">
@@ -94,12 +94,12 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       </div>
       <div class="overlay game-message" hidden>
         <div class="sheet message-card">
-          <p class="message-title">ぜんぶ たてた！</p>
+          <p class="message-title">全部たてた！</p>
           <p class="message-stars"></p>
           <p class="message-sub"></p>
           <div class="message-buttons">
-            <button class="sheet-btn next-btn" type="button">つぎへ</button>
-            <button class="sheet-btn quiet again-btn" type="button">もういちど</button>
+            <button class="sheet-btn next-btn" type="button">次へ</button>
+            <button class="sheet-btn quiet again-btn" type="button">もう一度</button>
             <button class="sheet-btn quiet select-btn" type="button">ステージへ</button>
           </div>
         </div>
@@ -328,7 +328,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
 
   // ---- 表示 ----
   const wt = WORLD_TEXT[wi]!;
-  const baseMsg = (): string => (li === 0 ? wt.teach : wt.teach2 && wt.teach2.at === li ? wt.teach2.text : level.id === '1-2' ? `どの 行・列にも 高さ 1〜${n} を 1 つずつ。まわりの 数字は 見える 猫の 数` : '');
+  const baseMsg = (): string => (li === 0 ? wt.teach : wt.teach2 && wt.teach2.at === li ? wt.teach2.text : level.id === '1-2' ? `どの行・列にも高さ 1〜${n} を 1 つずつ。周りの数字は見える猫の数` : '');
   const setMsg = (text: string, note = false, ms = 0): void => {
     window.clearTimeout(noteTimer);
     msgEl.textContent = text;
@@ -336,9 +336,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     if (ms) noteTimer = window.setTimeout(() => setMsg(baseMsg()), ms);
   };
   const errMsg = (): string => {
-    for (const [a, b] of p.ineq) if (errs.cells.has(a) && errs.cells.has(b) && val[a]! >= val[b]!) return '三角の しるしと あわない マスが あるよ（赤い マス）';
-    if (errs.cells.size) return 'おなじ 高さが かぶってるよ（赤い マス）';
-    return '見える 猫の 数が あわない 行・列が あるよ（赤い 数字）';
+    for (const [a, b] of p.ineq) if (errs.cells.has(a) && errs.cells.has(b) && val[a]! >= val[b]!) return '三角の印と合わないマスがあるよ（赤いマス）';
+    if (errs.cells.size) return '同じ高さがかぶってるよ（赤いマス）';
+    return '見える猫の数が合わない行・列があるよ（赤い数字）';
   };
   const refresh = (): void => {
     errs = errorCells(p, val);
@@ -394,7 +394,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
         stage.appendChild(sp);
       }
     }
-    srEl.textContent = 'ぜんぶ たてたよ';
+    srEl.textContent = '全部たてたよ';
     overlayTimer = window.setTimeout(() => {
       if (disposed) return;
       q('.message-stars').innerHTML = stars(stn);
@@ -432,14 +432,14 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   const enter = (v: number): void => {
     if (cleared) return;
     if (sel < 0) {
-      setMsg('先に マスを タップして えらんでね', true, 2200);
+      setMsg('先にマスをタップしてえらんでね', true, 2200);
       return;
     }
     if (!editable(sel) || v < 1 || v > n) return;
     if (curHint) clearHint();
     if (memoMode) {
       if (val[sel]) {
-        setMsg('メモは 空の マスに 書けるよ', true, 1800);
+        setMsg('メモは空のマスに書けるよ', true, 1800);
         return;
       }
       snap();
